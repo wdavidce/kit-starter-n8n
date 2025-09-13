@@ -1,0 +1,66 @@
+{
+  "name": "TEMPLATE - Webhook → Normalize → Avisos",
+  "meta": { "template": true, "plan_id": "PLAN-XXX", "version": "1.0.0" },
+  "nodes": [
+    {
+      "id": "Webhook",
+      "name": "Webhook - Order Created",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [280, 300],
+      "parameters": {
+        "path": "template-webhook",
+        "methods": ["POST"],
+        "responseMode": "lastNode"
+      }
+    },
+    {
+      "id": "ValidateNormalize",
+      "name": "Function - Validate & Normalize",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [560, 300],
+      "parameters": {
+        "functionCode": "return items.map(i => { const body = i.json; const run_id = (new Date()).toISOString() + '-' + Math.random().toString(36).slice(2,8); const normalized = { run_id, order_id: body?.order_id ?? body?.id, total: body?.total ?? 0, customer: body?.customer ?? null }; return { json: normalized }; });"
+      }
+    },
+    {
+      "id": "Avisos",
+      "name": "HTTP - Avisos API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [840, 300],
+      "parameters": {
+        "url": "https://api.exemplo.com/avisos/send",
+        "method": "POST",
+        "jsonParameters": true,
+        "options": {
+          "timeout": 20000
+        },
+        "sendBody": true,
+        "bodyParametersJson": "={\"topic\":\"pedido_criado\",\"payload\":$json}"
+      }
+    },
+    {
+      "id": "SetResponse",
+      "name": "Set - Response",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [1120, 300],
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "string": [
+            {"name": "status", "value": "ok"}
+          ]
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook - Order Created": { "main": [ [ { "node": "Function - Validate & Normalize", "type": "main", "index": 0 } ] ] },
+    "Function - Validate & Normalize": { "main": [ [ { "node": "HTTP - Avisos API", "type": "main", "index": 0 } ] ] },
+    "HTTP - Avisos API": { "main": [ [ { "node": "Set - Response", "type": "main", "index": 0 } ] ] }
+  }
+}
+
